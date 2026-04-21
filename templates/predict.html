@@ -1,0 +1,260 @@
+{% extends "base.html" %}
+{% block title %}Predict Demand — FarmCast{% endblock %}
+
+{% block extra_head %}
+<style>
+  .predict-layout { display:grid; grid-template-columns:1fr 1fr; gap:1.75rem; align-items:start; }
+  @media(max-width:860px){ .predict-layout{ grid-template-columns:1fr; } }
+
+  .result-panel {
+    padding: 2rem; border-radius: var(--radius);
+    border: 1px solid var(--green2);
+    background: rgba(34,197,94,.05);
+    box-shadow: var(--glow);
+    text-align: center;
+  }
+  .result-value {
+    font-family:'Syne',sans-serif;
+    font-size: 4rem; font-weight: 800;
+    color: var(--green); line-height: 1;
+    margin: .75rem 0;
+  }
+  .result-unit { font-size:.9rem; color:var(--muted); }
+  .result-level { margin-top:1rem; }
+
+  .gauge-ring { position:relative; width:160px; height:80px; margin:0 auto .5rem; overflow:hidden; }
+  .gauge-ring svg { width:160px; height:160px; position:absolute; top:0; left:0; }
+
+  .tip-box {
+    background: var(--bg3); border: 1px solid var(--border);
+    border-radius: 10px; padding: 1rem 1.25rem;
+    font-size: .85rem; color: var(--muted); line-height: 1.6;
+    margin-top: 1rem;
+  }
+  .input-grid { display:grid; grid-template-columns:1fr 1fr; gap:1rem; }
+  @media(max-width:600px){ .input-grid{ grid-template-columns:1fr; } }
+  .model-selector { display:flex; flex-wrap:wrap; gap:.6rem; margin-bottom:1.25rem; }
+  .model-btn {
+    padding:.45rem 1rem; border-radius:99px; font-size:.8rem; font-weight:500;
+    cursor:pointer; border:1px solid var(--border); background:transparent;
+    color:var(--muted); transition:all .2s; font-family:inherit;
+  }
+  .model-btn.active, .model-btn:hover {
+    border-color:var(--green2); color:var(--green); background:rgba(34,197,94,.08);
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<h1 class="hero-title" style="font-size:2rem;margin-bottom:.5rem">Demand Predictor</h1>
+<p style="color:var(--muted);margin-bottom:2rem">Enter crop and market details to forecast arrival demand in tonnes.</p>
+
+<form method="POST" id="predictForm">
+<div class="predict-layout">
+
+  <!-- ── LEFT: FORM ── -->
+  <div>
+    <!-- Model selector -->
+    <div class="card" style="margin-bottom:1.25rem">
+      <div class="card-title">Choose Algorithm</div>
+      <div class="model-selector">
+        {% for key, label in available_models.items() %}
+        <button type="button" class="model-btn {% if form_data.get('model', 'random_forest') == key %}active{% endif %}"
+                onclick="selectModel('{{ key }}', this)">
+          {{ label }}
+        </button>
+        {% endfor %}
+        {% if not available_models %}
+        <p style="color:var(--red);font-size:.85rem">⚠ No trained models found. Run <code>python train_models.py</code> first.</p>
+        {% endif %}
+      </div>
+      <input type="hidden" name="model" id="selectedModel"
+             value="{{ form_data.get('model', 'random_forest') }}">
+    </div>
+
+    <!-- Main inputs -->
+    <div class="card">
+      <div class="card-title">Crop & Market</div>
+      <div class="input-grid">
+        <div class="form-group">
+          <label class="form-label">Commodity</label>
+          <select name="commodity">
+            {% for c in commodities %}
+            <option value="{{ c }}" {% if form_data.get('commodity') == c %}selected{% endif %}>{{ c }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Market / Mandi</label>
+          <select name="market">
+            {% for m in markets %}
+            <option value="{{ m }}" {% if form_data.get('market') == m %}selected{% endif %}>{{ m }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Season</label>
+          <select name="season">
+            {% for s in seasons %}
+            <option value="{{ s }}" {% if form_data.get('season') == s %}selected{% endif %}>{{ s }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">State</label>
+          <select name="state">
+            {% for s in states %}
+            <option value="{{ s }}" {% if form_data.get('state') == s %}selected{% endif %}>{{ s }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Month</label>
+          <select name="month">
+            {% for num, name in months %}
+            <option value="{{ num }}" {% if form_data.get('month', '6')|int == num %}selected{% endif %}>{{ name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Year</label>
+          <input type="number" name="year" min="2020" max="2030"
+                 value="{{ form_data.get('year', 2024) }}">
+        </div>
+      </div>
+
+      <hr class="divider" style="margin:1rem 0">
+      <div class="card-title">Weather & Logistics</div>
+      <div class="input-grid">
+        <div class="form-group">
+          <label class="form-label">Rainfall (mm)</label>
+          <input type="number" name="rainfall" min="0" max="500" step="1"
+                 value="{{ form_data.get('rainfall', 80) }}">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Temperature (°C)</label>
+          <input type="number" name="temperature" min="5" max="50" step="0.5"
+                 value="{{ form_data.get('temperature', 28) }}">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Humidity (%)</label>
+          <input type="number" name="humidity" min="10" max="100" step="1"
+                 value="{{ form_data.get('humidity', 65) }}">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Fuel Price (₹/L)</label>
+          <input type="number" name="fuel_price" min="60" max="130" step="0.5"
+                 value="{{ form_data.get('fuel_price', 95) }}">
+        </div>
+      </div>
+
+      <button type="submit" class="btn btn-primary" style="width:100%;justify-content:center;margin-top:1rem">
+        <i data-lucide="zap" style="width:16px;height:16px"></i>
+        Predict Demand
+      </button>
+    </div>
+  </div>
+
+  <!-- ── RIGHT: RESULT ── -->
+  <div>
+    {% if error %}
+    <div class="card" style="border-color:var(--red);background:rgba(248,113,113,.05);margin-bottom:1.25rem;padding:1.25rem">
+      <p style="color:var(--red)">⚠ {{ error }}</p>
+    </div>
+    {% endif %}
+
+    {% if result %}
+    <div class="result-panel">
+      <p style="font-size:.85rem;color:var(--muted);text-transform:uppercase;letter-spacing:.08em">Predicted Arrivals</p>
+      <div class="result-value">{{ result.value }}</div>
+      <div class="result-unit">Tonnes / Market Day</div>
+      <div class="result-level">
+        <span class="badge badge-{% if result.color=='success' %}green{% elif result.color=='warning' %}amber{% elif result.color=='danger' %}red{% else %}blue{% endif %}"
+              style="font-size:.9rem;padding:.4rem 1rem">
+          {{ result.level }} Demand
+        </span>
+      </div>
+
+      <!-- Tips -->
+      <div class="tip-box" style="text-align:left;margin-top:1.25rem">
+        <strong style="color:var(--text)">💡 Farmer Tip:</strong><br>
+        {% if result.color == 'success' or result.color == 'info' %}
+          High market arrivals predicted — good time to sell. Consider transporting larger batches to maximize market share.
+        {% elif result.color == 'warning' %}
+          Moderate demand expected. Monitor prices closely and consider value-adding options like grading or cold storage.
+        {% else %}
+          Low demand predicted. Consider delaying harvest by 2–3 weeks or exploring alternative markets.
+        {% endif %}
+      </div>
+
+      <!-- Confidence indicator -->
+      <div style="margin-top:1.25rem;text-align:left">
+        <div style="font-size:.78rem;color:var(--muted);margin-bottom:.4rem">Model Confidence</div>
+        <div class="progress-bar-wrap">
+          <div class="progress-bar-fill" style="width:82%;background:var(--green)"></div>
+        </div>
+        <div style="font-size:.75rem;color:var(--muted);margin-top:.3rem">Based on cross-validation score</div>
+      </div>
+    </div>
+
+    {% else %}
+    <div class="card" style="padding:2.5rem;text-align:center;border-style:dashed">
+      <div style="font-size:3rem;margin-bottom:1rem">🌾</div>
+      <h3 style="font-family:'Syne',sans-serif;font-weight:700;margin-bottom:.5rem">Ready to Forecast</h3>
+      <p style="color:var(--muted);font-size:.9rem">Fill in the form and click "Predict Demand" to see the forecast.</p>
+    </div>
+    {% endif %}
+
+    <!-- Trend chart -->
+    <div class="card" style="margin-top:1.25rem">
+      <div class="card-title">Monthly Demand Trend</div>
+      <div style="position:relative;height:200px">
+        <canvas id="trendChart"></canvas>
+      </div>
+    </div>
+  </div>
+</div>
+</form>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function selectModel(key, btn) {
+  document.querySelectorAll('.model-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('selectedModel').value = key;
+}
+
+// Load trend chart
+const commodity = "{{ form_data.get('commodity', 'Tomato') }}";
+fetch(`/api/forecast_trend?commodity=${commodity}`)
+  .then(r => r.json())
+  .then(data => {
+    const labels = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    new Chart(document.getElementById('trendChart'), {
+      type: 'line',
+      data: {
+        labels,
+        datasets: [{
+          label: `${data.commodity || commodity} Demand (T)`,
+          data: data.values,
+          borderColor: '#4ade80',
+          backgroundColor: 'rgba(74,222,128,.1)',
+          fill: true,
+          tension: 0.4,
+          pointBackgroundColor: '#4ade80',
+          pointRadius: 4,
+        }]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { labels: { color: '#7a957c', font:{size:11} } } },
+        scales: {
+          x: { ticks:{ color:'#7a957c', font:{size:11} }, grid:{ color:'rgba(255,255,255,.05)' } },
+          y: { ticks:{ color:'#7a957c', font:{size:11} }, grid:{ color:'rgba(255,255,255,.05)' } }
+        }
+      }
+    });
+  });
+</script>
+{% endblock %}

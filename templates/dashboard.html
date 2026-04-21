@@ -1,0 +1,199 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — FarmCast{% endblock %}
+
+{% block extra_head %}
+<style>
+  .dash-header { display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:2rem; flex-wrap:wrap; gap:1rem; }
+  .chart-card  { padding:1.5rem; }
+  .chart-wrap  { position:relative; height:300px; }
+  .model-row   {
+    display: flex; align-items: center; gap: 1rem;
+    padding: 1rem 0; border-bottom: 1px solid var(--border);
+  }
+  .model-row:last-child { border-bottom: none; }
+  .model-name { font-family:'Syne',sans-serif; font-weight:700; min-width:200px; font-size:.95rem; }
+  .model-bar  { flex:1; }
+  .model-score{ font-size:.85rem; color:var(--muted); min-width:48px; text-align:right; }
+  .crown { color:var(--amber); }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="dash-header">
+  <div>
+    <h1 class="hero-title" style="font-size:2rem">Model Dashboard</h1>
+    <p style="color:var(--muted);margin-top:.4rem">All 5 algorithms — performance at a glance</p>
+  </div>
+  {% if metrics %}
+  <div style="text-align:right">
+    <div style="font-size:.8rem;color:var(--muted)">Best Model</div>
+    <div style="font-family:'Syne',sans-serif;font-size:1.2rem;font-weight:700;color:var(--green)">
+      🏆 {{ best_model }}
+    </div>
+  </div>
+  {% endif %}
+</div>
+
+{% if not metrics %}
+<div class="card" style="border-color:var(--amber);background:rgba(251,191,36,.05);padding:2rem;text-align:center">
+  <i data-lucide="alert-triangle" style="color:var(--amber);width:2rem;height:2rem;margin-bottom:.75rem"></i>
+  <h3 style="color:var(--amber)">No trained models found</h3>
+  <p style="color:var(--muted);margin-top:.5rem">Run <code>python train_models.py</code> first.</p>
+</div>
+{% else %}
+
+<!-- METRIC SUMMARY CARDS -->
+<div class="grid-4" style="margin-bottom:2rem">
+  {% set best = metrics | sort(attribute='r2', reverse=True) | first %}
+  <div class="stat card">
+    <div class="label">Best R²</div>
+    <div class="value" style="color:var(--green)">{{ best.r2 }}</div>
+    <div class="sub">{{ best.name }}</div>
+  </div>
+  {% set low_mae = metrics | sort(attribute='mae') | first %}
+  <div class="stat card">
+    <div class="label">Lowest MAE</div>
+    <div class="value" style="color:var(--blue)">{{ low_mae.mae }}</div>
+    <div class="sub">{{ low_mae.name }}</div>
+  </div>
+  {% set low_rmse = metrics | sort(attribute='rmse') | first %}
+  <div class="stat card">
+    <div class="label">Lowest RMSE</div>
+    <div class="value" style="color:var(--amber)">{{ low_rmse.rmse }}</div>
+    <div class="sub">{{ low_rmse.name }}</div>
+  </div>
+  {% set low_mape = metrics | sort(attribute='mape') | first %}
+  <div class="stat card">
+    <div class="label">Lowest MAPE</div>
+    <div class="value" style="color:var(--green)">{{ low_mape.mape }}%</div>
+    <div class="sub">{{ low_mape.name }}</div>
+  </div>
+</div>
+
+<!-- R² BAR RANKS -->
+<div class="card" style="margin-bottom:1.5rem">
+  <div class="card-title">R² Score Ranking</div>
+  {% for m in metrics | sort(attribute='r2', reverse=True) %}
+  <div class="model-row">
+    <div class="model-name">
+      {% if loop.first %}<span class="crown">🏆 </span>{% endif %}
+      {{ m.name }}
+    </div>
+    <div class="model-bar">
+      <div class="progress-bar-wrap">
+        <div class="progress-bar-fill"
+             style="width:{{ (m.r2 * 100)|round(1) }}%;
+                    background:{% if loop.first %}var(--green){% elif loop.index==2 %}var(--blue){% else %}var(--muted){% endif %}">
+        </div>
+      </div>
+    </div>
+    <div class="model-score">{{ m.r2 }}</div>
+  </div>
+  {% endfor %}
+</div>
+
+<!-- TWO CHARTS -->
+<div class="grid-2" style="margin-bottom:1.5rem">
+  <div class="card chart-card">
+    <div class="card-title">R² vs MAE</div>
+    <div class="chart-wrap"><canvas id="chartR2"></canvas></div>
+  </div>
+  <div class="card chart-card">
+    <div class="card-title">MAPE % Comparison</div>
+    <div class="chart-wrap"><canvas id="chartMape"></canvas></div>
+  </div>
+</div>
+
+<!-- FULL TABLE -->
+<div class="card">
+  <div class="card-title">Full Metrics Table</div>
+  <table>
+    <thead>
+      <tr>
+        <th>Algorithm</th>
+        <th>R²</th>
+        <th>MAE</th>
+        <th>RMSE</th>
+        <th>MAPE %</th>
+        <th>CV Mean</th>
+        <th>CV Std</th>
+        <th>Status</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for m in metrics | sort(attribute='r2', reverse=True) %}
+      <tr>
+        <td><strong>{{ m.name }}</strong></td>
+        <td style="color:var(--green)">{{ m.r2 }}</td>
+        <td>{{ m.mae }}</td>
+        <td>{{ m.rmse }}</td>
+        <td>{{ m.mape }}%</td>
+        <td>{{ m.cv_mean }}</td>
+        <td>{{ m.cv_std }}</td>
+        <td>
+          {% if loop.first %}
+            <span class="badge badge-green">Best</span>
+          {% elif m.r2 > 0.7 %}
+            <span class="badge badge-blue">Good</span>
+          {% else %}
+            <span class="badge badge-amber">Fair</span>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<!-- PLOT IMAGES if exist -->
+<div class="grid-2" style="margin-top:1.5rem">
+  <div class="card">
+    <div class="card-title">Model Comparison Plot</div>
+    <img src="/static/images/model_comparison.png" alt="Model Comparison"
+         style="width:100%;border-radius:8px;margin-top:.5rem"
+         onerror="this.parentElement.style.display='none'">
+  </div>
+  <div class="card">
+    <div class="card-title">Actual vs Predicted (Best Model)</div>
+    <img src="/static/images/actual_vs_predicted.png" alt="Actual vs Predicted"
+         style="width:100%;border-radius:8px;margin-top:.5rem"
+         onerror="this.parentElement.style.display='none'">
+  </div>
+</div>
+
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+{% if metrics %}
+<script>
+const metrics = {{ metrics | tojson }};
+const names  = metrics.map(m => m.name.replace('Regression','Reg.').replace('Support Vector ','SVR '));
+const r2s    = metrics.map(m => m.r2);
+const maes   = metrics.map(m => m.mae);
+const mapes  = metrics.map(m => m.mape);
+const COLORS = ['#4ade80','#60a5fa','#fbbf24','#f87171','#a78bfa'];
+
+const cfg = (labels, datasets, type='bar') => ({
+  type, data: { labels, datasets },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { labels: { color:'#7a957c', font:{size:11} } } },
+    scales: {
+      x: { ticks:{ color:'#7a957c', font:{size:11} }, grid:{ color:'rgba(255,255,255,.05)' } },
+      y: { ticks:{ color:'#7a957c', font:{size:11} }, grid:{ color:'rgba(255,255,255,.05)' } }
+    }
+  }
+});
+
+new Chart(document.getElementById('chartR2'), cfg(names, [
+  { label:'R²',  data:r2s,  backgroundColor:COLORS, borderRadius:6 },
+  { label:'MAE (÷1000)', data:maes.map(v=>v/1000), backgroundColor:COLORS.map(c=>c+'55'), borderRadius:6 }
+]));
+
+new Chart(document.getElementById('chartMape'), cfg(names, [
+  { label:'MAPE %', data:mapes, backgroundColor:COLORS, borderRadius:6 }
+]));
+</script>
+{% endif %}
+{% endblock %}

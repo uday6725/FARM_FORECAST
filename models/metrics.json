@@ -1,0 +1,87 @@
+{
+  "results": [
+    {
+      "name": "Random Forest",
+      "mae": 983.562,
+      "rmse": 1233.442,
+      "r2": 0.1721,
+      "mape": 238.97,
+      "cv_mean": 0.1551,
+      "cv_std": 0.0042
+    },
+    {
+      "name": "Gradient Boosting",
+      "mae": 982.885,
+      "rmse": 1232.051,
+      "r2": 0.174,
+      "mape": 242.44,
+      "cv_mean": 0.162,
+      "cv_std": 0.0036
+    },
+    {
+      "name": "Decision Tree",
+      "mae": 1011.353,
+      "rmse": 1270.536,
+      "r2": 0.1215,
+      "mape": 238.82,
+      "cv_mean": 0.0978,
+      "cv_std": 0.0022
+    },
+    {
+      "name": "Ridge Regression",
+      "mae": 1091.7,
+      "rmse": 1346.259,
+      "r2": 0.0137,
+      "mape": 277.87,
+      "cv_mean": 0.0114,
+      "cv_std": 0.0014
+    },
+    {
+      "name": "Support Vector Regression",
+      "mae": 1082.494,
+      "rmse": 1335.453,
+      "r2": 0.0295,
+      "mape": 270.29,
+      "cv_mean": 0.0281,
+      "cv_std": 0.0018
+    }
+  ],
+  "best_model": "Gradient Boosting",
+  "feature_cols": [
+    "commodity",
+    "market",
+    "season",
+    "state",
+    "month",
+    "year",
+    "rainfall_mm",
+    "temperature",
+    "humidity",
+    "fuel_price",
+    "month_sin",
+    "month_cos",
+    "price_spread"
+  ],
+  "commodities": [
+    "Onion",
+    "Cotton",
+    "Wheat",
+    "Tomato",
+    "Sugarcane",
+    "Potato",
+    "Soybean",
+    "Maize"
+  ],
+  "markets": [
+    "Pune",
+    "Hyderabad",
+    "Bengaluru",
+    "Nagpur",
+    "Nashik",
+    "Lucknow",
+    "Kolkata",
+    "Ahmedabad",
+    "Delhi",
+    "Chennai"
+  ]
+}

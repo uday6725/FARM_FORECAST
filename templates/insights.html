@@ -1,0 +1,205 @@
+{% extends "base.html" %}
+{% block title %}Market Insights — FarmCast{% endblock %}
+
+{% block extra_head %}
+<style>
+  .insight-header { margin-bottom: 2rem; }
+  .commodity-pills { display:flex; flex-wrap:wrap; gap:.6rem; margin-bottom:1.5rem; }
+  .cpill {
+    padding:.45rem 1.1rem; border-radius:99px; font-size:.82rem; font-weight:500;
+    cursor:pointer; border:1px solid var(--border); background:transparent;
+    color:var(--muted); transition:all .2s; font-family:inherit;
+  }
+  .cpill.active, .cpill:hover { border-color:var(--green2); color:var(--green); background:rgba(34,197,94,.08); }
+  .heat-table td { font-size:.8rem; padding:.5rem .75rem; }
+  .heat-val { display:block; width:100%; height:28px; border-radius:5px; line-height:28px; text-align:center; font-size:.78rem; font-weight:600; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="insight-header">
+  <h1 class="hero-title" style="font-size:2rem;margin-bottom:.5rem">Market Insights</h1>
+  <p style="color:var(--muted)">Seasonal patterns, commodity trends, and actionable intelligence for farmers.</p>
+</div>
+
+<!-- DATASET STATS -->
+{% if stats %}
+<div class="grid-4" style="margin-bottom:2rem">
+  <div class="stat card">
+    <div class="label">Dataset Rows</div>
+    <div class="value" style="color:var(--green)">{{ stats.rows | default('—') }}</div>
+    <div class="sub">Training samples</div>
+  </div>
+  <div class="stat card">
+    <div class="label">Features</div>
+    <div class="value" style="color:var(--blue)">{{ stats.cols | default('—') }}</div>
+    <div class="sub">Input variables</div>
+  </div>
+  <div class="stat card">
+    <div class="label">Commodities</div>
+    <div class="value" style="color:var(--amber)">{{ stats.commodities | default('—') }}</div>
+    <div class="sub">Unique crops</div>
+  </div>
+  <div class="stat card">
+    <div class="label">Markets</div>
+    <div class="value" style="color:var(--green)">{{ stats.markets | default('—') }}</div>
+    <div class="sub">Mandi locations</div>
+  </div>
+</div>
+{% endif %}
+
+<!-- COMMODITY TREND EXPLORER -->
+<div class="card" style="margin-bottom:1.5rem">
+  <div class="card-title">Monthly Demand Trend Explorer</div>
+  <div class="commodity-pills">
+    {% for c in commodities %}
+    <button class="cpill {% if loop.first %}active{% endif %}" onclick="loadTrend('{{ c }}', this)">{{ c }}</button>
+    {% endfor %}
+  </div>
+  <div style="position:relative;height:280px">
+    <canvas id="trendChart"></canvas>
+  </div>
+</div>
+
+<!-- SEASONAL HEATMAP (static demo) -->
+<div class="card" style="margin-bottom:1.5rem">
+  <div class="card-title">Seasonal Demand Heatmap (Relative Intensity)</div>
+  <div style="overflow-x:auto">
+    <table>
+      <thead>
+        <tr>
+          <th>Commodity</th>
+          <th>Jan</th><th>Feb</th><th>Mar</th><th>Apr</th>
+          <th>May</th><th>Jun</th><th>Jul</th><th>Aug</th>
+          <th>Sep</th><th>Oct</th><th>Nov</th><th>Dec</th>
+        </tr>
+      </thead>
+      <tbody id="heatmapBody">
+        <!-- filled by JS -->
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- KEY INSIGHTS -->
+<div class="grid-2">
+  <div class="card">
+    <div class="card-title">Peak Demand Months</div>
+    <div style="display:flex;flex-direction:column;gap:.75rem;margin-top:.5rem">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <span style="font-size:.9rem">🍅 Tomato</span>
+        <span class="badge badge-green">Oct – Dec</span>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <span style="font-size:.9rem">🧅 Onion</span>
+        <span class="badge badge-blue">Nov – Feb</span>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <span style="font-size:.9rem">🥔 Potato</span>
+        <span class="badge badge-amber">Jan – Mar</span>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <span style="font-size:.9rem">🌾 Wheat</span>
+        <span class="badge badge-green">Apr – May</span>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <span style="font-size:.9rem">🍚 Rice</span>
+        <span class="badge badge-blue">Sep – Nov</span>
+      </div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-title">Top Markets by Volume</div>
+    <div style="display:flex;flex-direction:column;gap:.75rem;margin-top:.5rem">
+      {% for market, pct in [('Mumbai','92%'),('Delhi','88%'),('Pune','76%'),('Nashik','71%'),('Bengaluru','68%')] %}
+      <div>
+        <div style="display:flex;justify-content:space-between;font-size:.85rem;margin-bottom:.3rem">
+          <span>{{ market }}</span><span style="color:var(--muted)">{{ pct }}</span>
+        </div>
+        <div class="progress-bar-wrap">
+          <div class="progress-bar-fill"
+               style="width:{{ pct }};background:{% if loop.index==1 %}var(--green){% elif loop.index==2 %}var(--blue){% else %}var(--muted){% endif %}">
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let trendChart = null;
+
+const MONTHS_SHORT = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+
+async function loadTrend(commodity, btn) {
+  document.querySelectorAll('.cpill').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  const res  = await fetch(`/api/forecast_trend?commodity=${commodity}`);
+  const data = await res.json();
+  if (trendChart) trendChart.destroy();
+  trendChart = new Chart(document.getElementById('trendChart'), {
+    type: 'line',
+    data: {
+      labels: MONTHS_SHORT,
+      datasets: [{
+        label: `${commodity} (Tonnes)`,
+        data: data.values,
+        borderColor: '#4ade80',
+        backgroundColor: 'rgba(74,222,128,.15)',
+        fill: true, tension: 0.45,
+        pointBackgroundColor: '#4ade80', pointRadius: 5,
+      }]
+    },
+    options: {
+      responsive:true, maintainAspectRatio:false,
+      plugins:{ legend:{ labels:{ color:'#7a957c', font:{size:11} } } },
+      scales:{
+        x:{ticks:{color:'#7a957c'},grid:{color:'rgba(255,255,255,.05)'}},
+        y:{ticks:{color:'#7a957c'},grid:{color:'rgba(255,255,255,.05)'}}
+      }
+    }
+  });
+}
+
+// Heatmap (synthetic seasonal pattern)
+const commodities = {{ commodities | tojson }};
+const seasonalPatterns = {
+  'Tomato':   [60,55,50,45,40,50,60,70,75,90,95,85],
+  'Onion':    [85,90,80,65,55,50,55,60,70,80,95,90],
+  'Potato':   [90,95,85,70,55,45,50,55,65,75,85,88],
+  'Wheat':    [50,55,65,90,95,80,60,55,50,55,60,55],
+  'Rice':     [55,50,50,55,60,70,75,80,95,90,85,65],
+  'Sugarcane':[70,65,60,55,55,60,70,75,80,85,90,80],
+  'Maize':    [55,55,60,65,70,75,80,85,80,75,65,60],
+  'Soybean':  [55,50,55,60,65,70,80,90,85,80,70,60],
+  'Cotton':   [50,50,55,60,65,70,80,90,85,75,65,55],
+  'Mustard':  [80,85,90,75,60,50,45,50,60,70,80,85],
+};
+
+function heatColor(v) {
+  if (v >= 90) return { bg:'rgba(74,222,128,.35)',  color:'#4ade80' };
+  if (v >= 75) return { bg:'rgba(74,222,128,.2)',   color:'#86efac' };
+  if (v >= 60) return { bg:'rgba(251,191,36,.2)',   color:'#fbbf24' };
+  if (v >= 45) return { bg:'rgba(248,113,113,.15)', color:'#f87171' };
+  return             { bg:'rgba(255,255,255,.05)',  color:'#7a957c' };
+}
+
+const tbody = document.getElementById('heatmapBody');
+commodities.forEach(c => {
+  const pattern = seasonalPatterns[c] || Array(12).fill(65);
+  const tr = document.createElement('tr');
+  tr.innerHTML = `<td style="font-weight:600;font-size:.85rem">${c}</td>`;
+  pattern.forEach(v => {
+    const {bg, color} = heatColor(v);
+    tr.innerHTML += `<td><span class="heat-val" style="background:${bg};color:${color}">${v}</span></td>`;
+  });
+  tbody.appendChild(tr);
+});
+
+// Load first trend
+loadTrend('Tomato', document.querySelector('.cpill'));
+</script>
+{% endblock %}

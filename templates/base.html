@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}FarmCast — Market Demand Forecasting{% endblock %}</title>
+
+  <!-- Fonts -->
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet">
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <!-- Lucide icons -->
+  <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.js"></script>
+
+  <style>
+    /* ── DESIGN TOKENS ─────────────────────────────── */
+    :root {
+      --bg:        #0a0e0a;
+      --bg2:       #111711;
+      --bg3:       #18201a;
+      --border:    #2a352b;
+      --green:     #4ade80;
+      --green2:    #22c55e;
+      --amber:     #fbbf24;
+      --red:       #f87171;
+      --blue:      #60a5fa;
+      --text:      #e8f0e9;
+      --muted:     #7a957c;
+      --card-bg:   rgba(255,255,255,.03);
+      --radius:    14px;
+      --shadow:    0 4px 24px rgba(0,0,0,.5);
+      --glow:      0 0 30px rgba(74,222,128,.12);
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'DM Sans', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ── NAV ────────────────────────────────────────── */
+    nav {
+      position: sticky; top: 0; z-index: 100;
+      background: rgba(10,14,10,.85);
+      backdrop-filter: blur(18px);
+      border-bottom: 1px solid var(--border);
+      padding: 0 2rem;
+      display: flex; align-items: center; justify-content: space-between;
+      height: 64px;
+    }
+    .nav-brand {
+      display: flex; align-items: center; gap: .65rem;
+      text-decoration: none;
+    }
+    .nav-brand .logo-dot {
+      width: 34px; height: 34px; border-radius: 10px;
+      background: linear-gradient(135deg, var(--green), #166534);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.1rem;
+    }
+    .nav-brand span {
+      font-family: 'Syne', sans-serif;
+      font-weight: 800; font-size: 1.15rem;
+      color: var(--green);
+      letter-spacing: -.3px;
+    }
+    .nav-links {
+      display: flex; align-items: center; gap: .25rem;
+      list-style: none;
+    }
+    .nav-links a {
+      text-decoration: none; color: var(--muted);
+      font-size: .875rem; font-weight: 500;
+      padding: .45rem .9rem; border-radius: 8px;
+      transition: all .2s;
+      display: flex; align-items: center; gap: .4rem;
+    }
+    .nav-links a:hover, .nav-links a.active {
+      color: var(--text); background: var(--bg3);
+    }
+    .nav-links a.active { color: var(--green); }
+
+    /* ── PAGE WRAPPER ───────────────────────────────── */
+    .page { max-width: 1280px; margin: 0 auto; padding: 2.5rem 2rem 4rem; }
+
+    /* ── CARDS ──────────────────────────────────────── */
+    .card {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.5rem;
+    }
+    .card-title {
+      font-family: 'Syne', sans-serif;
+      font-size: 1rem; font-weight: 700;
+      color: var(--muted); text-transform: uppercase;
+      letter-spacing: .08em; margin-bottom: 1rem;
+    }
+
+    /* ── GRID HELPERS ───────────────────────────────── */
+    .grid-2 { display: grid; grid-template-columns: repeat(2,1fr); gap: 1.25rem; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3,1fr); gap: 1.25rem; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4,1fr); gap: 1.25rem; }
+    @media(max-width:900px){ .grid-4,.grid-3{ grid-template-columns:1fr 1fr; } }
+    @media(max-width:600px){ .grid-4,.grid-3,.grid-2{ grid-template-columns:1fr; } }
+
+    /* ── STAT CHIPS ─────────────────────────────────── */
+    .stat { padding: 1.25rem 1.5rem; border-radius: var(--radius); }
+    .stat .label { font-size: .78rem; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; margin-bottom: .4rem; }
+    .stat .value { font-family: 'Syne', sans-serif; font-size: 2rem; font-weight: 800; }
+    .stat .sub   { font-size: .8rem; color: var(--muted); margin-top: .25rem; }
+
+    /* ── BUTTONS ────────────────────────────────────── */
+    .btn {
+      display: inline-flex; align-items: center; gap: .45rem;
+      padding: .65rem 1.4rem; border-radius: 10px;
+      font-family: 'DM Sans', sans-serif; font-size: .9rem; font-weight: 500;
+      cursor: pointer; border: none; transition: all .2s; text-decoration: none;
+    }
+    .btn-primary {
+      background: var(--green2); color: #052e16;
+      box-shadow: 0 0 20px rgba(34,197,94,.3);
+    }
+    .btn-primary:hover { background: var(--green); transform: translateY(-1px); }
+    .btn-outline {
+      background: transparent; color: var(--text);
+      border: 1px solid var(--border);
+    }
+    .btn-outline:hover { border-color: var(--green2); color: var(--green); }
+
+    /* ── BADGES ─────────────────────────────────────── */
+    .badge {
+      display: inline-block; padding: .25rem .65rem; border-radius: 99px;
+      font-size: .75rem; font-weight: 600;
+    }
+    .badge-green  { background: rgba(74,222,128,.15); color: var(--green); }
+    .badge-amber  { background: rgba(251,191,36,.15);  color: var(--amber); }
+    .badge-red    { background: rgba(248,113,113,.15); color: var(--red); }
+    .badge-blue   { background: rgba(96,165,250,.15);  color: var(--blue); }
+
+    /* ── HERO SECTION ───────────────────────────────── */
+    .hero-tag {
+      display: inline-flex; align-items: center; gap: .4rem;
+      background: rgba(74,222,128,.1); border: 1px solid rgba(74,222,128,.25);
+      color: var(--green); font-size: .8rem; font-weight: 600;
+      padding: .35rem .9rem; border-radius: 99px; margin-bottom: 1.25rem;
+    }
+    h1.hero-title {
+      font-family: 'Syne', sans-serif;
+      font-size: clamp(2.2rem, 5vw, 3.8rem);
+      font-weight: 800; line-height: 1.1;
+      letter-spacing: -.03em;
+    }
+    h1.hero-title .accent { color: var(--green); }
+
+    /* ── SECTION TITLE ──────────────────────────────── */
+    h2.section-title {
+      font-family: 'Syne', sans-serif;
+      font-size: 1.5rem; font-weight: 700;
+      letter-spacing: -.02em; margin-bottom: 1.25rem;
+    }
+
+    /* ── TABLE ──────────────────────────────────────── */
+    table { width: 100%; border-collapse: collapse; }
+    th { text-align: left; font-size: .78rem; color: var(--muted);
+         text-transform: uppercase; letter-spacing: .06em;
+         padding: .75rem 1rem; border-bottom: 1px solid var(--border); }
+    td { padding: .8rem 1rem; border-bottom: 1px solid rgba(255,255,255,.04);
+         font-size: .9rem; }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: rgba(255,255,255,.02); }
+
+    /* ── FORM ───────────────────────────────────────── */
+    .form-group { margin-bottom: 1rem; }
+    label.form-label { display: block; font-size: .82rem; color: var(--muted);
+                       margin-bottom: .4rem; font-weight: 500; }
+    input, select {
+      width: 100%; background: var(--bg3); border: 1px solid var(--border);
+      color: var(--text); padding: .65rem .9rem; border-radius: 10px;
+      font-family: inherit; font-size: .9rem; transition: border .2s;
+    }
+    input:focus, select:focus {
+      outline: none; border-color: var(--green2);
+      box-shadow: 0 0 0 3px rgba(34,197,94,.12);
+    }
+
+    /* ── DIVIDER ────────────────────────────────────── */
+    .divider { border: none; border-top: 1px solid var(--border); margin: 2rem 0; }
+
+    /* ── PROGRESS BAR ───────────────────────────────── */
+    .progress-bar-wrap { background: var(--bg3); border-radius: 99px; height: 8px; overflow: hidden; }
+    .progress-bar-fill { height: 100%; border-radius: 99px; transition: width .6s ease; }
+
+    /* ── TOAST ──────────────────────────────────────── */
+    #toast {
+      position: fixed; bottom: 2rem; right: 2rem;
+      background: var(--bg3); border: 1px solid var(--green2);
+      color: var(--text); padding: .9rem 1.4rem; border-radius: 12px;
+      font-size: .88rem; transform: translateY(100px); opacity: 0;
+      transition: all .3s; z-index: 999; max-width: 320px;
+    }
+    #toast.show { transform: translateY(0); opacity: 1; }
+
+    /* ── SCROLLBAR ──────────────────────────────────── */
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: var(--bg); }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+  </style>
+  {% block extra_head %}{% endblock %}
+</head>
+<body>
+
+<nav>
+  <a class="nav-brand" href="/">
+    <div class="logo-dot">🌾</div>
+    <span>FarmCast</span>
+  </a>
+  <ul class="nav-links">
+    <li><a href="/"         class="{% if request.endpoint=='index'    %}active{% endif %}"><i data-lucide="home"          style="width:15px;height:15px"></i> Home</a></li>
+    <li><a href="/dashboard" class="{% if request.endpoint=='dashboard'%}active{% endif %}"><i data-lucide="layout-dashboard" style="width:15px;height:15px"></i> Dashboard</a></li>
+    <li><a href="/predict"  class="{% if request.endpoint=='predict'  %}active{% endif %}"><i data-lucide="brain"         style="width:15px;height:15px"></i> Predict</a></li>
+    <li><a href="/compare"  class="{% if request.endpoint=='compare'  %}active{% endif %}"><i data-lucide="bar-chart-2"   style="width:15px;height:15px"></i> Compare</a></li>
+    <li><a href="/insights" class="{% if request.endpoint=='insights' %}active{% endif %}"><i data-lucide="trending-up"   style="width:15px;height:15px"></i> Insights</a></li>
+    <li><a href="/about"    class="{% if request.endpoint=='about'    %}active{% endif %}"><i data-lucide="info"          style="width:15px;height:15px"></i> About</a></li>
+  </ul>
+</nav>
+
+<div class="page">
+  {% block content %}{% endblock %}
+</div>
+
+<div id="toast"></div>
+
+<script>
+  lucide.createIcons();
+  function showToast(msg, duration=3000){
+    const t=document.getElementById('toast');
+    t.textContent=msg; t.classList.add('show');
+    setTimeout(()=>t.classList.remove('show'), duration);
+  }
+</script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

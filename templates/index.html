@@ -1,0 +1,190 @@
+{% extends "base.html" %}
+{% block title %}FarmCast — AI-Powered Market Demand Forecasting{% endblock %}
+
+{% block extra_head %}
+<style>
+  .hero { padding: 4rem 0 3rem; }
+  .hero-subtitle { color: var(--muted); font-size: 1.1rem; line-height: 1.7; max-width: 560px; margin: 1rem 0 2rem; }
+  .hero-actions { display: flex; gap: 1rem; flex-wrap: wrap; }
+
+  .features-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 1.25rem; margin-top: 3rem; }
+  @media(max-width:800px){ .features-grid{ grid-template-columns:1fr; } }
+
+  .feature-card {
+    padding: 1.75rem; border-radius: var(--radius);
+    border: 1px solid var(--border);
+    background: var(--card-bg);
+    transition: border-color .2s, transform .2s;
+  }
+  .feature-card:hover { border-color: var(--green2); transform: translateY(-3px); }
+  .feature-icon {
+    width: 48px; height: 48px; border-radius: 12px;
+    background: rgba(74,222,128,.1); border: 1px solid rgba(74,222,128,.2);
+    display: flex; align-items: center; justify-content: center;
+    margin-bottom: 1rem; font-size: 1.4rem;
+  }
+  .feature-card h3 { font-family:'Syne',sans-serif; font-size:1rem; font-weight:700; margin-bottom:.5rem; }
+  .feature-card p  { font-size:.88rem; color:var(--muted); line-height:1.6; }
+
+  .algo-chips { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: 2rem; }
+  .algo-chip {
+    padding: .4rem 1rem; border-radius: 99px;
+    border: 1px solid var(--border); font-size: .8rem; color: var(--muted);
+    background: var(--card-bg);
+  }
+
+  .metrics-row { display:grid; grid-template-columns:repeat(4,1fr); gap:1rem; margin-top:3rem; }
+  @media(max-width:700px){ .metrics-row{ grid-template-columns:1fr 1fr; } }
+
+  .ticker {
+    overflow: hidden; white-space: nowrap;
+    border-top: 1px solid var(--border); border-bottom: 1px solid var(--border);
+    padding: .6rem 0; margin: 2.5rem 0;
+    background: var(--bg2);
+  }
+  .ticker-inner {
+    display: inline-block;
+    animation: ticker 28s linear infinite;
+    font-size: .82rem; color: var(--muted);
+  }
+  .ticker-item { margin: 0 2.5rem; }
+  .ticker-item .up { color: var(--green); }
+  .ticker-item .dn { color: var(--red); }
+  @keyframes ticker { 0%{ transform:translateX(100vw) } 100%{ transform:translateX(-100%) } }
+</style>
+{% endblock %}
+
+{% block content %}
+<!-- HERO -->
+<section class="hero">
+  <div class="hero-tag">
+    <i data-lucide="sprout" style="width:13px;height:13px"></i>
+    AI-Powered Agricultural Intelligence
+  </div>
+  <h1 class="hero-title">
+    Predict Market<br>
+    <span class="accent">Demand Trends</span><br>
+    for Your Crops
+  </h1>
+  <p class="hero-subtitle">
+    FarmCast uses 5 machine learning algorithms trained on real agricultural data
+    to forecast produce demand in nearby mandis — helping farmers plan harvests
+    and maximize profit.
+  </p>
+  <div class="hero-actions">
+    <a href="/predict" class="btn btn-primary">
+      <i data-lucide="brain" style="width:16px;height:16px"></i>
+      Forecast Demand
+    </a>
+    <a href="/dashboard" class="btn btn-outline">
+      <i data-lucide="layout-dashboard" style="width:16px;height:16px"></i>
+      View Dashboard
+    </a>
+  </div>
+</section>
+
+<!-- TICKER -->
+<div class="ticker">
+  <div class="ticker-inner">
+    <span class="ticker-item">🍅 Tomato · Mumbai <span class="up">▲ 2,340 T</span></span>
+    <span class="ticker-item">🧅 Onion · Nashik <span class="dn">▼ 1,890 T</span></span>
+    <span class="ticker-item">🥔 Potato · Delhi <span class="up">▲ 3,120 T</span></span>
+    <span class="ticker-item">🌾 Wheat · Jaipur <span class="up">▲ 4,560 T</span></span>
+    <span class="ticker-item">🍚 Rice · Kolkata <span class="up">▲ 2,780 T</span></span>
+    <span class="ticker-item">🌽 Maize · Pune <span class="dn">▼ 980 T</span></span>
+    <span class="ticker-item">🫘 Soybean · Indore <span class="up">▲ 1,650 T</span></span>
+    <span class="ticker-item">☘️ Sugarcane · Kolhapur <span class="up">▲ 5,200 T</span></span>
+  </div>
+</div>
+
+<!-- STATS ROW -->
+<div class="metrics-row">
+  <div class="stat card">
+    <div class="label">Algorithms</div>
+    <div class="value" style="color:var(--green)">5</div>
+    <div class="sub">ML models trained</div>
+  </div>
+  <div class="stat card">
+    <div class="label">Commodities</div>
+    <div class="value" style="color:var(--amber)">10</div>
+    <div class="sub">Major produce types</div>
+  </div>
+  <div class="stat card">
+    <div class="label">Markets</div>
+    <div class="value" style="color:var(--blue)">10</div>
+    <div class="sub">Major mandi locations</div>
+  </div>
+  <div class="stat card">
+    <div class="label">Best R²</div>
+    <div class="value" style="color:var(--green)">
+      {% if metrics and metrics.results %}
+        {{ metrics.results | sort(attribute='r2', reverse=True) | first | attr('r2') }}
+      {% else %}—{% endif %}
+    </div>
+    <div class="sub">
+      {% if metrics and metrics.best_model %}{{ metrics.best_model }}{% else %}Train models first{% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- ALGORITHMS -->
+<div style="margin-top:3rem">
+  <h2 class="section-title">5 ML Algorithms</h2>
+  <div class="algo-chips">
+    <div class="algo-chip">🌳 Random Forest</div>
+    <div class="algo-chip">🚀 Gradient Boosting</div>
+    <div class="algo-chip">🌲 Decision Tree</div>
+    <div class="algo-chip">📈 Ridge Regression</div>
+    <div class="algo-chip">🔵 Support Vector Regression</div>
+  </div>
+</div>
+
+<!-- FEATURES GRID -->
+<div class="features-grid">
+  <div class="feature-card">
+    <div class="feature-icon">📊</div>
+    <h3>Multi-Model Dashboard</h3>
+    <p>Compare all 5 algorithms side-by-side with MAE, RMSE, R², and MAPE metrics.</p>
+  </div>
+  <div class="feature-card">
+    <div class="feature-icon">🎯</div>
+    <h3>Real-time Prediction</h3>
+    <p>Input your commodity, season, location, and weather data to get instant demand forecasts.</p>
+  </div>
+  <div class="feature-card">
+    <div class="feature-icon">📈</div>
+    <h3>Seasonal Trend Analysis</h3>
+    <p>Visualize monthly demand curves for any produce across Kharif, Rabi, and Zaid seasons.</p>
+  </div>
+  <div class="feature-card">
+    <div class="feature-icon">🗺️</div>
+    <h3>Market Intelligence</h3>
+    <p>Understand which mandis have highest demand for your specific crop in any given month.</p>
+  </div>
+  <div class="feature-card">
+    <div class="feature-icon">🧪</div>
+    <h3>Model Benchmarking</h3>
+    <p>Interactive comparison charts so you always know which algorithm fits best for your crop.</p>
+  </div>
+  <div class="feature-card">
+    <div class="feature-icon">💾</div>
+    <h3>Persisted Models</h3>
+    <p>All trained models are saved with joblib — instant load times, no retraining needed.</p>
+  </div>
+</div>
+
+{% if not trained %}
+<div class="card" style="margin-top:2.5rem; border-color:var(--amber); background:rgba(251,191,36,.05)">
+  <div style="display:flex;align-items:center;gap:.75rem">
+    <i data-lucide="alert-triangle" style="color:var(--amber);flex-shrink:0"></i>
+    <div>
+      <strong style="color:var(--amber)">Models not trained yet.</strong>
+      <span style="color:var(--muted);margin-left:.5rem">
+        Run <code style="background:var(--bg3);padding:.15rem .4rem;border-radius:5px">python train_models.py</code>
+        to train all 5 ML models before using predictions.
+      </span>
+    </div>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

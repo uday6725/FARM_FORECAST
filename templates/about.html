@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+{% block title %}About — FarmCast{% endblock %}
+
+{% block content %}
+<h1 class="hero-title" style="font-size:2rem;margin-bottom:.5rem">About FarmCast</h1>
+<p style="color:var(--muted);margin-bottom:2rem">End-to-end ML solution for agricultural market intelligence.</p>
+
+<div class="grid-2" style="margin-bottom:2rem">
+  <div class="card">
+    <div class="card-title">Project Overview</div>
+    <p style="font-size:.9rem;color:var(--muted);line-height:1.75">
+      FarmCast is a complete Machine Learning pipeline and web dashboard built to help Indian
+      farmers predict the demand (arrivals in tonnes) for their produce at nearby mandi markets.
+      It trains 5 algorithms on historical APMC data — enabling data-driven harvest and transport decisions.
+    </p>
+    <hr class="divider">
+    <div class="card-title">Tech Stack</div>
+    <div style="display:flex;flex-wrap:wrap;gap:.6rem">
+      {% for tech in ['Python 3.10+','Flask','scikit-learn','joblib','pandas','NumPy','Chart.js','Jinja2'] %}
+      <span class="badge badge-green">{{ tech }}</span>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Dataset Sources</div>
+    <div style="display:flex;flex-direction:column;gap:1rem">
+      <div>
+        <div style="font-weight:600;font-size:.9rem;margin-bottom:.3rem">Primary Dataset (Recommended)</div>
+        <p style="font-size:.82rem;color:var(--muted);margin-bottom:.4rem">
+          Agricultural Commodities Prices — daily mandi arrivals &amp; prices across India.
+        </p>
+        <a href="https://www.kaggle.com/datasets/nehaprabhavalkar/av-agricultural-commodities-prices"
+           target="_blank" class="btn btn-outline" style="font-size:.8rem;padding:.4rem .9rem">
+          <i data-lucide="external-link" style="width:13px;height:13px"></i>
+          Kaggle — APMC Prices
+        </a>
+      </div>
+      <div>
+        <div style="font-weight:600;font-size:.9rem;margin-bottom:.3rem">Alternative Dataset</div>
+        <p style="font-size:.82rem;color:var(--muted);margin-bottom:.4rem">
+          Agricultural Raw Material Prices 1990–2020 (World Bank / FAO).
+        </p>
+        <a href="https://www.kaggle.com/datasets/kianwee/agricultural-raw-material-prices-1990-2020"
+           target="_blank" class="btn btn-outline" style="font-size:.8rem;padding:.4rem .9rem">
+          <i data-lucide="external-link" style="width:13px;height:13px"></i>
+          Kaggle — Raw Material Prices
+        </a>
+      </div>
+      <div>
+        <div style="font-weight:600;font-size:.9rem;margin-bottom:.3rem">Government Open Data</div>
+        <a href="https://data.gov.in/resource/current-daily-price-various-commodities-various-markets-mandi-price"
+           target="_blank" class="btn btn-outline" style="font-size:.8rem;padding:.4rem .9rem">
+          <i data-lucide="external-link" style="width:13px;height:13px"></i>
+          data.gov.in — Mandi Prices
+        </a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- PIPELINE STEPS -->
+<div class="card" style="margin-bottom:1.5rem">
+  <div class="card-title">ML Pipeline Architecture</div>
+  <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:1rem;text-align:center">
+    {% for step, icon, desc in [
+      ('Data Load','📥','CSV from Kaggle or synthetic demo data'),
+      ('Feature Eng.','⚙️','Label encoding, cyclical month, price spread'),
+      ('Train/Test Split','✂️','80/20 stratified split, StandardScaler'),
+      ('5 Algorithms','🤖','RF · GBM · DT · Ridge · SVR + CV'),
+      ('Save Artifacts','💾','joblib .pkl for each model + scaler'),
+    ] %}
+    <div style="background:var(--bg3);border:1px solid var(--border);border-radius:12px;padding:1.25rem .75rem">
+      <div style="font-size:1.8rem;margin-bottom:.5rem">{{ icon }}</div>
+      <div style="font-family:'Syne',sans-serif;font-weight:700;font-size:.85rem;margin-bottom:.4rem">{{ step }}</div>
+      <div style="font-size:.75rem;color:var(--muted);line-height:1.5">{{ desc }}</div>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+
+<!-- QUICK START -->
+<div class="card">
+  <div class="card-title">Quick Start Guide</div>
+  <div style="display:flex;flex-direction:column;gap:.75rem">
+    {% for num, cmd, desc in [
+      ('01','pip install -r requirements.txt','Install all dependencies'),
+      ('02','python train_models.py','Download dataset, train 5 algorithms, save .pkl files'),
+      ('03','python app.py','Launch Flask dashboard on http://localhost:5000'),
+      ('04','Open /predict','Enter crop details and get instant demand forecast'),
+    ] %}
+    <div style="display:flex;gap:1rem;align-items:flex-start;padding:.75rem;background:var(--bg3);border-radius:10px">
+      <span style="font-family:'Syne',sans-serif;font-weight:800;font-size:.85rem;color:var(--green);min-width:28px">{{ num }}</span>
+      <div>
+        <code style="background:rgba(0,0,0,.4);padding:.2rem .5rem;border-radius:5px;font-size:.82rem;color:var(--text)">{{ cmd }}</code>
+        <p style="font-size:.82rem;color:var(--muted);margin-top:.3rem">{{ desc }}</p>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

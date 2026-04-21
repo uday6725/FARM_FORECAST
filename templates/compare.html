@@ -1,0 +1,186 @@
+{% extends "base.html" %}
+{% block title %}Compare Models — FarmCast{% endblock %}
+
+{% block extra_head %}
+<style>
+  .radar-wrap { position:relative; height:380px; max-width:420px; margin:0 auto; }
+  .scatter-wrap { position:relative; height:300px; }
+</style>
+{% endblock %}
+
+{% block content %}
+<h1 class="hero-title" style="font-size:2rem;margin-bottom:.5rem">Model Comparison</h1>
+<p style="color:var(--muted);margin-bottom:2rem">Deep-dive into algorithm performance across every metric.</p>
+
+{% if not metrics %}
+<div class="card" style="border-color:var(--amber);background:rgba(251,191,36,.05);padding:2rem;text-align:center">
+  <p style="color:var(--amber)">⚠ Train models first: <code>python train_models.py</code></p>
+</div>
+{% else %}
+
+<!-- RADAR CHART + BUBBLE CHART -->
+<div class="grid-2" style="margin-bottom:1.5rem">
+  <div class="card">
+    <div class="card-title">Multi-Metric Radar</div>
+    <div class="radar-wrap"><canvas id="radarChart"></canvas></div>
+  </div>
+  <div class="card">
+    <div class="card-title">R² vs MAPE Scatter</div>
+    <div class="scatter-wrap"><canvas id="scatterChart"></canvas></div>
+  </div>
+</div>
+
+<!-- HORIZONTAL COMPARISON BARS -->
+<div class="card" style="margin-bottom:1.5rem">
+  <div class="card-title">Metric Head-to-Head</div>
+  <div id="compareMetric" style="display:flex;gap:.6rem;flex-wrap:wrap;margin-bottom:1.25rem">
+    <button class="model-btn active" onclick="showMetric('r2',this)">R²</button>
+    <button class="model-btn" onclick="showMetric('mae',this)">MAE</button>
+    <button class="model-btn" onclick="showMetric('rmse',this)">RMSE</button>
+    <button class="model-btn" onclick="showMetric('mape',this)">MAPE %</button>
+    <button class="model-btn" onclick="showMetric('cv_mean',this)">CV Mean</button>
+  </div>
+  <div style="position:relative;height:260px">
+    <canvas id="barChart"></canvas>
+  </div>
+</div>
+
+<!-- PROS & CONS TABLE -->
+<div class="card">
+  <div class="card-title">Algorithm Strengths & Use Cases</div>
+  <table>
+    <thead>
+      <tr><th>Algorithm</th><th>Strengths</th><th>Limitations</th><th>Best For</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>Random Forest</strong></td>
+        <td>Handles non-linearity, robust to outliers, feature importance</td>
+        <td>Slow for large datasets, less interpretable</td>
+        <td>General forecasting, mixed feature types</td>
+      </tr>
+      <tr>
+        <td><strong>Gradient Boosting</strong></td>
+        <td>Highest accuracy, captures complex patterns</td>
+        <td>Prone to overfitting, slower training</td>
+        <td>When accuracy is critical</td>
+      </tr>
+      <tr>
+        <td><strong>Decision Tree</strong></td>
+        <td>Very interpretable, fast, no scaling needed</td>
+        <td>Overfits easily, unstable</td>
+        <td>Explainable decisions for farmers</td>
+      </tr>
+      <tr>
+        <td><strong>Ridge Regression</strong></td>
+        <td>Fast, stable, good baseline</td>
+        <td>Assumes linearity</td>
+        <td>Linear relationships, sparse data</td>
+      </tr>
+      <tr>
+        <td><strong>SVR</strong></td>
+        <td>Effective in high dimensions, robust to outliers</td>
+        <td>Slow on large data, hard to tune</td>
+        <td>Small to medium datasets</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+{% if metrics %}
+<script>
+const metrics = {{ metrics | tojson }};
+const names   = metrics.map(m => m.name.replace('Support Vector Regression','SVR').replace(' Regression',' Reg.'));
+const r2s     = metrics.map(m => m.r2);
+const maes    = metrics.map(m => m.mae);
+const rmses   = metrics.map(m => m.rmse);
+const mapes   = metrics.map(m => m.mape);
+const cvs     = metrics.map(m => m.cv_mean);
+const COLORS  = ['#4ade80','#60a5fa','#fbbf24','#f87171','#a78bfa'];
+
+// Normalize for radar (0-1 scale)
+const norm = (arr, invert=false) => {
+  const mn=Math.min(...arr), mx=Math.max(...arr);
+  return arr.map(v => invert ? 1-(v-mn)/(mx-mn||1) : (v-mn)/(mx-mn||1));
+};
+
+// Radar
+new Chart(document.getElementById('radarChart'), {
+  type: 'radar',
+  data: {
+    labels: ['R²','Low MAE','Low RMSE','Low MAPE','CV Stability'],
+    datasets: metrics.map((m,i) => ({
+      label: names[i],
+      data: [
+        m.r2,
+        norm(maes,true)[i],
+        norm(rmses,true)[i],
+        norm(mapes,true)[i],
+        m.cv_mean,
+      ],
+      borderColor: COLORS[i],
+      backgroundColor: COLORS[i]+'22',
+      pointBackgroundColor: COLORS[i],
+    }))
+  },
+  options: {
+    responsive:true, maintainAspectRatio:false,
+    plugins:{ legend:{ labels:{ color:'#7a957c', font:{size:10} } } },
+    scales:{ r:{ ticks:{ color:'#7a957c', backdropColor:'transparent', font:{size:9} }, grid:{ color:'rgba(255,255,255,.08)' }, pointLabels:{ color:'#e8f0e9', font:{size:11} } } }
+  }
+});
+
+// Scatter
+new Chart(document.getElementById('scatterChart'), {
+  type: 'bubble',
+  data: {
+    datasets: metrics.map((m,i) => ({
+      label: names[i],
+      data: [{ x: m.r2, y: m.mape, r: 12 }],
+      backgroundColor: COLORS[i]+'99',
+      borderColor: COLORS[i],
+    }))
+  },
+  options: {
+    responsive:true, maintainAspectRatio:false,
+    plugins:{ legend:{ labels:{ color:'#7a957c', font:{size:11} } } },
+    scales:{
+      x:{ title:{ display:true, text:'R²', color:'#7a957c' }, ticks:{color:'#7a957c'}, grid:{color:'rgba(255,255,255,.05)'} },
+      y:{ title:{ display:true, text:'MAPE %', color:'#7a957c' }, ticks:{color:'#7a957c'}, grid:{color:'rgba(255,255,255,.05)'} },
+    }
+  }
+});
+
+// Bar chart (switchable)
+const barData = { r2:r2s, mae:maes, rmse:rmses, mape:mapes, cv_mean:cvs };
+let barChart = new Chart(document.getElementById('barChart'), {
+  type:'bar',
+  data:{ labels:names, datasets:[{ label:'R²', data:r2s, backgroundColor:COLORS, borderRadius:6 }] },
+  options:{
+    indexAxis:'y', responsive:true, maintainAspectRatio:false,
+    plugins:{ legend:{ display:false } },
+    scales:{
+      x:{ ticks:{color:'#7a957c'}, grid:{color:'rgba(255,255,255,.05)'} },
+      y:{ ticks:{color:'#e8f0e9', font:{size:11}}, grid:{display:false} }
+    }
+  }
+});
+
+function showMetric(key, btn) {
+  document.querySelectorAll('#compareMetric .model-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  barChart.data.datasets[0].data = barData[key];
+  barChart.data.datasets[0].label = key.toUpperCase();
+  barChart.update();
+}
+
+// style model-btns
+document.querySelectorAll('.model-btn').forEach(b => {
+  b.style.cssText = 'padding:.4rem 1rem;border-radius:99px;font-size:.8rem;font-weight:500;cursor:pointer;border:1px solid #2a352b;background:transparent;color:#7a957c;transition:all .2s;font-family:inherit;';
+});
+</script>
+{% endif %}
+{% endblock %}
